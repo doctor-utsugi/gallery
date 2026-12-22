@@ -26,9 +26,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: const Text('Grid columns'),
             subtitle: Slider(
               value: app.columns.toDouble(),
-              min: 2,
-              max: 8,
-              divisions: 6,
+              min: AppState.minColumns.toDouble(),
+              max: AppState.maxColumns.toDouble(),
+              divisions: AppState.maxColumns - AppState.minColumns,
               label: '${app.columns}',
               onChanged: (v) => app.columns = v.round(),
             ),

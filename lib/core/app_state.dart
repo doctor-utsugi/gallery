@@ -55,8 +55,17 @@ class AppState extends ChangeNotifier {
   /// leaves a black screen behind the dialog, or forever if it never shows.
   bool localReady = false;
 
-  int get columns => _prefs.getInt('columns') ?? 3;
-  set columns(int v) => _set(() => _prefs.setInt('columns', v));
+  static const minColumns = 2;
+
+  /// Desktop windows are wide enough for many more columns than a phone.
+  static final maxColumns = Platform.isAndroid || Platform.isIOS ? 8 : 16;
+
+  int get columns =>
+      (_prefs.getInt('columns') ?? 3).clamp(minColumns, maxColumns);
+  set columns(int v) {
+    if (v == columns) return;
+    _set(() => _prefs.setInt('columns', v));
+  }
 
   /// Type filter for every grid. Falls back to the old "Show videos" switch.
   MediaFilter get filter {

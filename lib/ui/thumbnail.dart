@@ -156,6 +156,9 @@ class MediaThumb extends StatefulWidget {
 class _MediaThumbState extends State<MediaThumb> {
   late _Ticket _ticket = _request();
 
+  // Kept on screen while a new size loads, so resizing the grid doesn't blink.
+  ImageProvider? _shown;
+
   _Ticket _request() =>
       _ThumbCache.request(widget.source, widget.item, widget.size);
 
@@ -165,6 +168,10 @@ class _MediaThumbState extends State<MediaThumb> {
     if (old.source.id != widget.source.id ||
         old.item.path != widget.item.path ||
         old.size != widget.size) {
+      if (old.source.id != widget.source.id ||
+          old.item.path != widget.item.path) {
+        _shown = null;
+      }
       _ticket.cancel();
       _ticket = _request();
     }
@@ -186,8 +193,13 @@ class _MediaThumbState extends State<MediaThumb> {
       future: _ticket.future,
       builder: (context, snap) {
         if (snap.hasError) return _broken(scheme);
-        if (snap.connectionState != ConnectionState.done) return placeholder;
+        if (snap.connectionState != ConnectionState.done) {
+          final shown = _shown;
+          if (shown == null) return placeholder;
+          return Image(image: shown, fit: BoxFit.cover, gaplessPlayback: true);
+        }
         final provider = snap.data;
+        _shown = provider;
         if (provider == null) return _videoPlaceholder(scheme);
         return Image(
           image: provider,

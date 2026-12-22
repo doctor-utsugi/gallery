@@ -28,6 +28,13 @@ void openViewer(
   );
 }
 
+const _thumbSizes = [96, 128, 192, 256, 384, 512, 768, 1024];
+
+/// Rounds a cell's pixel width up to a fixed size, so changing the column
+/// count only re-decodes thumbnails when it crosses a step.
+int _thumbBucket(double px) =>
+    _thumbSizes.firstWhere((s) => s >= px, orElse: () => _thumbSizes.last);
+
 /// The thumbnail grid, as a sliver so screens can put folders above it.
 class MediaGridSliver extends StatelessWidget {
   const MediaGridSliver({
@@ -52,7 +59,7 @@ class MediaGridSliver extends StatelessWidget {
     final columns = AppScope.of(context).columns;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final width = MediaQuery.sizeOf(context).width;
-    final thumbPx = (width / columns * dpr).clamp(64, 1024).round();
+    final thumbPx = _thumbBucket(width / columns * dpr);
 
     return SliverPadding(
       padding: const EdgeInsets.all(2),
