@@ -2,8 +2,9 @@
 Type=Application
 Name=Gallery
 Comment=Photo and video gallery
-Exec=gallery
+Exec=gallery %f
 Icon=com.doctorutsugi.gallery
 Terminal=false
+StartupWMClass=com.doctorutsugi.gallery
 Categories=Graphics;Viewer;Photography;
-MimeType=image/jpeg;image/png;image/gif;image/webp;video/mp4;
+MimeType=image/jpeg;image/png;image/gif;image/webp;image/bmp;image/heic;image/heif;image/avif;video/mp4;video/x-m4v;video/quicktime;video/webm;video/x-matroska;video/3gpp;video/x-msvideo;

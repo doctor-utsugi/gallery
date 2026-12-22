@@ -23,6 +23,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _current = AppScope.read(context).launchFolder;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final app = AppScope.read(context);
       if (!app.localReady) app.reloadLocal();
@@ -42,6 +43,7 @@ class _HomeScreenState extends State<HomeScreen> {
       // Rebuilt once device folders are ready, so Recent loads with permission.
       key: ValueKey('${current.key}|${app.localReady}'),
       folder: current,
+      openItem: identical(current, app.launchFolder) ? app.launchFile : null,
       drawer: _drawer(app, current),
     );
   }

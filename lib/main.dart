@@ -5,10 +5,11 @@ import 'package:flutter/material.dart';
 import 'core/app_state.dart';
 import 'ui/home.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   final state = AppState();
   await state.init();
+  state.openFromArgs(args);
   runApp(AppScope(state: state, child: const GalleryApp()));
 }
 

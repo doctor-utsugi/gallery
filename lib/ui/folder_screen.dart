@@ -15,9 +15,17 @@ import 'view_buttons.dart';
 
 /// A folder's subfolders and a grid of its media.
 class FolderScreen extends StatefulWidget {
-  const FolderScreen({super.key, required this.folder, this.drawer});
+  const FolderScreen({
+    super.key,
+    required this.folder,
+    this.drawer,
+    this.openItem,
+  });
 
   final FolderRef folder;
+
+  /// Path of a file to show in the viewer as soon as the folder has loaded.
+  final String? openItem;
 
   /// Only the root screen has the navigation drawer; pushed ones get a back arrow.
   final Widget? drawer;
@@ -53,7 +61,27 @@ class _FolderScreenState extends State<FolderScreen> {
     return _source.list(widget.folder.path).then((l) {
       _media = List.of(l.media);
       _more = l.more;
+      _showOpenItem();
       return l;
+    });
+  }
+
+  bool _openItemShown = false;
+
+  void _showOpenItem() {
+    final path = widget.openItem;
+    if (path == null || _openItemShown) return;
+    _openItemShown = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final app = AppScope.read(context);
+      var items = applyView(_media, app.filter, app.sort);
+      var i = items.indexWhere((m) => m.path == path);
+      if (i < 0) {
+        items = _media;
+        i = items.indexWhere((m) => m.path == path);
+      }
+      if (i >= 0) openViewer(context, _source, items, i);
     });
   }
 

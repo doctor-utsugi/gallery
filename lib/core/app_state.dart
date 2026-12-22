@@ -89,6 +89,35 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Folder and file passed on the command line, e.g. by "Open with".
+  FolderRef? launchFolder;
+  String? launchFile;
+
+  void openFromArgs(List<String> args) {
+    if (Platform.isAndroid) return;
+    for (var a in args) {
+      if (a.startsWith('file://')) a = Uri.parse(a).toFilePath();
+      if (a.startsWith('-')) continue;
+      final path = p.normalize(p.absolute(a));
+      if (Directory(path).existsSync()) {
+        launchFolder = _localRef(path);
+        return;
+      }
+      if (File(path).existsSync() && kindFromName(path) != null) {
+        launchFolder = _localRef(p.dirname(path));
+        launchFile = path;
+        return;
+      }
+    }
+  }
+
+  FolderRef _localRef(String path) => FolderRef(
+    title: p.basename(path),
+    sourceId: localSource.id,
+    path: path,
+    subtitle: path,
+  );
+
   FolderRef get recent =>
       FolderRef(title: 'Recent', sourceId: localSource.id, path: recentPath);
 
