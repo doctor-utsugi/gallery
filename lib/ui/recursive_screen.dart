@@ -8,6 +8,7 @@ import '../core/view_options.dart';
 import '../sources/source.dart';
 import 'grid_scrollbar.dart';
 import 'media_grid.dart';
+import 'selection.dart';
 import 'view_buttons.dart';
 
 /// Everything inside a folder and its subfolders, in one grid. It fills in as
@@ -28,6 +29,14 @@ class _RecursiveScreenState extends State<RecursiveScreen> {
   bool _done = false;
   Object? _error;
   SortOrder _sort = SortOrder.folder;
+  final _selection = Selection();
+  late final _actions = MediaActions(
+    source: _source,
+    selection: _selection,
+    onRemoved: (paths) => setState(
+      () => _items.removeWhere((m) => paths.contains(m.localPath ?? m.path)),
+    ),
+  );
 
   @override
   void initState() {
@@ -51,63 +60,76 @@ class _RecursiveScreenState extends State<RecursiveScreen> {
   void dispose() {
     _walk?.cancel();
     _grew.dispose();
+    _selection.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _selection,
+    builder: (context, _) => _scaffold(context),
+  );
+
+  Widget _scaffold(BuildContext context) {
     final app = AppScope.of(context);
     // In walk order with no filter the grid and the viewer share the growing
     // list, so swiping follows new finds. Otherwise they get a sorted copy.
     final live = app.filter == MediaFilter.all && _sort == SortOrder.folder;
     final shown = live ? _items : applyView(_items, app.filter, _sort);
     final count = '${shown.length} ${shown.length == 1 ? 'item' : 'items'}';
-    return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(widget.folder.title),
-            Text(
-              _done
-                  ? 'All subfolders · $count'
-                  : 'Searching subfolders… $count',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
-        actions: [
-          ViewButtons(
-            filter: app.filter,
-            sort: _sort,
-            sorts: SortOrder.forWalk,
-            onFilter: (f) => app.filter = f,
-            onSort: (s) => setState(() => _sort = s),
-          ),
-        ],
-        bottom: _done || _error != null
-            ? null
-            : const PreferredSize(
-                preferredSize: Size.fromHeight(2),
-                child: LinearProgressIndicator(minHeight: 2),
-              ),
-      ),
-      body: _error != null && shown.isEmpty
-          ? Center(child: Text('$_error', textAlign: TextAlign.center))
-          : _done && shown.isEmpty
-          ? const Center(child: Text('No photos or videos in this folder'))
-          : GridScrollbar(
-              builder: (context, controller) => CustomScrollView(
-                controller: controller,
-                slivers: [
-                  MediaGridSliver(
-                    source: _source,
-                    items: shown,
-                    updates: live ? _grew : null,
+    return SelectionShortcuts(
+      actions: _actions,
+      shown: shown,
+      child: Scaffold(
+        appBar: _selection.active
+            ? selectionAppBar(context, _actions, shown)
+            : AppBar(
+                title: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(widget.folder.title),
+                    Text(
+                      _done
+                          ? 'All subfolders · $count'
+                          : 'Searching subfolders… $count',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+                actions: [
+                  ViewButtons(
+                    filter: app.filter,
+                    sort: _sort,
+                    sorts: SortOrder.forWalk,
+                    onFilter: (f) => app.filter = f,
+                    onSort: (s) => setState(() => _sort = s),
                   ),
                 ],
+                bottom: _done || _error != null
+                    ? null
+                    : const PreferredSize(
+                        preferredSize: Size.fromHeight(2),
+                        child: LinearProgressIndicator(minHeight: 2),
+                      ),
               ),
-            ),
+        body: _error != null && shown.isEmpty
+            ? Center(child: Text('$_error', textAlign: TextAlign.center))
+            : _done && shown.isEmpty
+            ? const Center(child: Text('No photos or videos in this folder'))
+            : GridScrollbar(
+                builder: (context, controller) => CustomScrollView(
+                  controller: controller,
+                  slivers: [
+                    MediaGridSliver(
+                      source: _source,
+                      items: shown,
+                      updates: live ? _grew : null,
+                      actions: _actions,
+                    ),
+                  ],
+                ),
+              ),
+      ),
     );
   }
 }

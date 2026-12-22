@@ -11,6 +11,7 @@ import '../sources/source.dart';
 import 'grid_scrollbar.dart';
 import 'media_grid.dart';
 import 'recursive_screen.dart';
+import 'selection.dart';
 import 'view_buttons.dart';
 
 /// A folder's subfolders and a grid of its media.
@@ -67,6 +68,21 @@ class _FolderScreenState extends State<FolderScreen> {
   }
 
   bool _openItemShown = false;
+
+  final _selection = Selection();
+  late final _actions = MediaActions(
+    source: _source,
+    selection: _selection,
+    onRemoved: (paths) => setState(
+      () => _media.removeWhere((m) => paths.contains(m.localPath ?? m.path)),
+    ),
+  );
+
+  @override
+  void dispose() {
+    _selection.dispose();
+    super.dispose();
+  }
 
   void _showOpenItem() {
     final path = widget.openItem;
@@ -135,62 +151,78 @@ class _FolderScreenState extends State<FolderScreen> {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
-    return Scaffold(
-      drawer: widget.drawer,
-      appBar: AppBar(
-        title: Text(widget.folder.title),
-        actions: [
-          if (widget.folder.path != recentPath)
-            IconButton(
-              tooltip: app.isFavorite(widget.folder)
-                  ? 'Remove from favorites'
-                  : 'Add to favorites',
-              icon: Icon(
-                app.isFavorite(widget.folder) ? Icons.star : Icons.star_border,
-              ),
-              onPressed: () => app.toggleFavorite(widget.folder),
-            ),
-          ViewButtons(
-            filter: app.filter,
-            sort: app.sort,
-            onFilter: (f) => app.filter = f,
-            onSort: (s) => app.sort = s,
-          ),
-          IconButton(
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh),
-            onPressed: _refresh,
-          ),
-        ],
-      ),
-      body: !app.localReady && !widget.folder.remote
-          ? const Center(child: CircularProgressIndicator())
-          : !app.hasMediaAccess && !widget.folder.remote
-          ? _NoAccess(
-              onRetry: () async {
-                await app.reloadLocal();
-                await _refresh();
-              },
-            )
-          : FutureBuilder<Listing>(
-              future: _listing,
-              builder: (context, snap) {
-                if (snap.hasError) {
-                  return _Message(
-                    icon: Icons.cloud_off,
-                    text: '${snap.error}',
-                    action: FilledButton(
-                      onPressed: _refresh,
-                      child: const Text('Retry'),
+    return ListenableBuilder(
+      listenable: _selection,
+      builder: (context, _) => _scaffold(context, app),
+    );
+  }
+
+  Widget _scaffold(BuildContext context, AppState app) {
+    final shown = applyView(_media, app.filter, app.sort);
+    return SelectionShortcuts(
+      actions: _actions,
+      shown: shown,
+      child: Scaffold(
+        drawer: widget.drawer,
+        appBar: _selection.active
+            ? selectionAppBar(context, _actions, shown)
+            : AppBar(
+                title: Text(widget.folder.title),
+                actions: [
+                  if (widget.folder.path != recentPath)
+                    IconButton(
+                      tooltip: app.isFavorite(widget.folder)
+                          ? 'Remove from favorites'
+                          : 'Add to favorites',
+                      icon: Icon(
+                        app.isFavorite(widget.folder)
+                            ? Icons.star
+                            : Icons.star_border,
+                      ),
+                      onPressed: () => app.toggleFavorite(widget.folder),
                     ),
-                  );
-                }
-                if (!snap.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                return _content(app, snap.data!);
-              },
-            ),
+                  ViewButtons(
+                    filter: app.filter,
+                    sort: app.sort,
+                    onFilter: (f) => app.filter = f,
+                    onSort: (s) => app.sort = s,
+                  ),
+                  IconButton(
+                    tooltip: 'Refresh',
+                    icon: const Icon(Icons.refresh),
+                    onPressed: _refresh,
+                  ),
+                ],
+              ),
+        body: !app.localReady && !widget.folder.remote
+            ? const Center(child: CircularProgressIndicator())
+            : !app.hasMediaAccess && !widget.folder.remote
+            ? _NoAccess(
+                onRetry: () async {
+                  await app.reloadLocal();
+                  await _refresh();
+                },
+              )
+            : FutureBuilder<Listing>(
+                future: _listing,
+                builder: (context, snap) {
+                  if (snap.hasError) {
+                    return _Message(
+                      icon: Icons.cloud_off,
+                      text: '${snap.error}',
+                      action: FilledButton(
+                        onPressed: _refresh,
+                        child: const Text('Retry'),
+                      ),
+                    );
+                  }
+                  if (!snap.hasData) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  return _content(app, snap.data!);
+                },
+              ),
+      ),
     );
   }
 
@@ -262,6 +294,7 @@ class _FolderScreenState extends State<FolderScreen> {
               source: _source,
               items: media,
               onNearEnd: _more == null || sortAll ? null : _loadMore,
+              actions: _actions,
             ),
           ],
         ),

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/app_state.dart';
 import '../core/models.dart';
 import '../sources/source.dart';
+import 'selection.dart';
 import 'thumbnail.dart';
 import 'viewer.dart';
 
@@ -43,6 +45,7 @@ class MediaGridSliver extends StatelessWidget {
     required this.items,
     this.onNearEnd,
     this.updates,
+    this.actions,
   });
 
   final MediaSource source;
@@ -54,6 +57,9 @@ class MediaGridSliver extends StatelessWidget {
   /// Passed to the viewer when [items] keeps growing after it opens.
   final Listenable? updates;
 
+  /// Long-press selection and the right-click menu; off when null.
+  final MediaActions? actions;
+
   @override
   Widget build(BuildContext context) {
     final columns = AppScope.of(context).columns;
@@ -61,6 +67,21 @@ class MediaGridSliver extends StatelessWidget {
     final width = MediaQuery.sizeOf(context).width;
     final thumbPx = _thumbBucket(width / columns * dpr);
 
+    final actions = this.actions;
+    if (actions == null) return _grid(context, columns, thumbPx, null);
+    return ListenableBuilder(
+      listenable: actions.selection,
+      builder: (_, _) => _grid(context, columns, thumbPx, actions),
+    );
+  }
+
+  Widget _grid(
+    BuildContext context,
+    int columns,
+    int thumbPx,
+    MediaActions? actions,
+  ) {
+    final sel = actions?.selection;
     return SliverPadding(
       padding: const EdgeInsets.all(2),
       sliver: SliverGrid.builder(
@@ -74,16 +95,60 @@ class MediaGridSliver extends StatelessWidget {
           if (onNearEnd != null && i > items.length - 90) {
             WidgetsBinding.instance.addPostFrameCallback((_) => onNearEnd!());
           }
+          final item = items[i];
+          final thumb = Hero(
+            tag: '${source.id}|${item.path}',
+            child: MediaThumb(source: source, item: item, size: thumbPx),
+          );
           return GestureDetector(
-            onTap: () =>
-                openViewer(context, source, items, i, updates: updates),
-            child: Hero(
-              tag: '${source.id}|${items[i].path}',
-              child: MediaThumb(source: source, item: items[i], size: thumbPx),
-            ),
+            onTap: () {
+              if (sel != null &&
+                  (sel.active || HardwareKeyboard.instance.isControlPressed)) {
+                sel.toggle(item);
+              } else {
+                openViewer(context, source, items, i, updates: updates);
+              }
+            },
+            onLongPress: sel == null ? null : () => sel.toggle(item),
+            onSecondaryTapUp: actions == null || !actions.enabled
+                ? null
+                : (d) => actions.showMenuFor(context, item, d.globalPosition),
+            child: sel == null
+                ? thumb
+                : _Selectable(selected: sel.contains(item), child: thumb),
           );
         },
       ),
+    );
+  }
+}
+
+/// Tints a picked thumbnail and marks it with a check.
+class _Selectable extends StatelessWidget {
+  const _Selectable({required this.selected, required this.child});
+  final bool selected;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!selected) return child;
+    final scheme = Theme.of(context).colorScheme;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Padding(padding: const EdgeInsets.all(6), child: child),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.primary.withValues(alpha: 0.18),
+            border: Border.all(color: scheme.primary, width: 3),
+          ),
+        ),
+        Positioned(
+          left: 6,
+          top: 6,
+          child: Icon(Icons.check_circle, color: scheme.primary, size: 24),
+        ),
+      ],
     );
   }
 }
